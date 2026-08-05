@@ -63,17 +63,29 @@ export const useThemeMode = () => {
   const isMounted = useMountedState();
   const [mode, setMode] = React.useState<"dark" | "light">("light");
   React.useEffect(() => {
-    setMode(
-      (top?.document
-        .querySelector("html")
-        ?.getAttribute("data-theme") as typeof mode) ??
-        (matchMedia("prefers-color-scheme: dark").matches ? "dark" : "light")
-    );
-    logseq.App.onThemeModeChanged((s) => {
+    let cancelled = false;
+
+    logseq.App.getUserConfigs().then((config) => {
+      const configuredMode = config?.preferredThemeMode;
+      if (
+        !cancelled &&
+        isMounted() &&
+        (configuredMode === "dark" || configuredMode === "light")
+      ) {
+        setMode(configuredMode);
+      }
+    });
+
+    const unsubscribe = logseq.App.onThemeModeChanged((s) => {
       if (isMounted()) {
         setMode(s.mode);
       }
     });
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [isMounted]);
 
   return mode;
